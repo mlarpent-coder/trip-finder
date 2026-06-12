@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trip Finder</title>
+<meta name="theme-color" content="#0e6e5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trips">
+<style>
+  :root {
+    --bg: #faf8f5; --card: #ffffff; --ink: #2b2825; --muted: #6e6862;
+    --accent: #0e6e5c; --accent-soft: #e3f0ec; --line: #e6e1da;
+    --badge: #b35a1f; --badge-soft: #f9ece1; --upcoming: #3d5a99;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1d1b19; --card: #272421; --ink: #ece8e3; --muted: #a39c94;
+      --accent: #5fbfa8; --accent-soft: #1f352f; --line: #3a3631;
+      --badge: #e09a5d; --badge-soft: #3b2c1e; --upcoming: #8fa9e0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header { max-width: 760px; margin: 0 auto; padding: 24px 20px 4px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: .92rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; }
+  .field label { font-size: .85rem; font-weight: 600; color: var(--muted); }
+  input[type="search"], input[type="date"], input[type="password"] {
+    font: inherit; padding: 11px 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); width: 100%;
+  }
+  input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+  .chip {
+    font: inherit; font-size: .85rem; padding: 6px 13px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .toggle { display: flex; align-items: center; gap: 7px; font-size: .9rem; color: var(--muted); margin: 8px 0 0; }
+
+  #answer {
+    background: var(--accent-soft); border-radius: 12px; padding: 14px 16px;
+    margin: 14px 0 4px; font-size: 1.02rem;
+  }
+  #answer strong { color: var(--accent); }
+  #count { color: var(--muted); font-size: .9rem; margin: 14px 0 6px; }
+
+  .year { font-size: 1.25rem; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  .trip {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 18px; margin: 0 0 12px;
+  }
+  .trip.upcoming { border-left: 4px solid var(--upcoming); }
+  .trip-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+  .trip h3 { margin: 0; font-size: 1.08rem; }
+  .dates { color: var(--muted); font-size: .92rem; white-space: nowrap; }
+  .loc { color: var(--muted); font-size: .92rem; margin: 2px 0 0; }
+  .badges { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge {
+    font-size: .78rem; padding: 2px 10px; border-radius: 999px;
+    background: var(--badge-soft); color: var(--badge); font-weight: 600;
+  }
+  .badge.future { background: transparent; color: var(--upcoming); border: 1px solid var(--upcoming); }
+  .badge.maybe { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 400; }
+  .with { font-size: .9rem; margin: 6px 0 0; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: .9rem; color: var(--accent); font-weight: 600; }
+  summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .bookings { margin: 8px 0 0; padding: 0; list-style: none; font-size: .9rem; }
+  .bookings li { padding: 5px 0; border-top: 1px dashed var(--line); }
+  .bookings .k { display: inline-block; min-width: 52px; color: var(--muted); }
+  .bookings .ref { color: var(--muted); }
+  .bookings li.cxl { text-decoration: line-through; color: var(--muted); }
+  .note { font-size: .87rem; color: var(--muted); margin: 8px 0 0; font-style: italic; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+
+  /* Unlock screen */
+  #lock { max-width: 420px; margin: 12vh auto 0; padding: 0 24px; text-align: center; }
+  #lock h2 { font-size: 1.3rem; }
+  #lock p { color: var(--muted); font-size: .95rem; }
+  #lock form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  #lock button {
+    font: inherit; font-weight: 600; padding: 12px; border-radius: 10px; border: 0;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  #lock button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  #lockerr { color: #b3261e; font-size: .9rem; min-height: 1.3em; margin: 4px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="lock" hidden>
+  <h2>Trip Finder</h2>
+  <p>Enter your passphrase to unlock your travel history.</p>
+  <form id="lockform">
+    <label for="pass" class="visually-hidden" style="position:absolute;left:-9999px">Passphrase</label>
+    <input type="password" id="pass" autocomplete="current-password" placeholder="Passphrase" required>
+    <button type="submit">Unlock</button>
+    <p id="lockerr" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+<header>
+  <h1>Trip Finder</h1>
+  <p class="sub" id="subline">Every trip from your Gmail bookings.</p>
+</header>
+<main>
+  <div class="controls">
+    <div class="field">
+      <label for="q">Search trips</label>
+      <input type="search" id="q" placeholder="e.g. Paris, Croatia, Shan, 2023, New Year…" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="when">Where was I on…</label>
+      <input type="date" id="when">
+    </div>
+  </div>
+
+  <div class="chips" role="group" aria-label="Quick filters">
+    <button class="chip" data-q="new year">New Year's Eve</button>
+    <button class="chip" data-q="christmas">Christmas</button>
+    <button class="chip" data-q="france">France</button>
+    <button class="chip" data-q="usa">USA</button>
+    <button class="chip" data-q="upcoming">Upcoming</button>
+  </div>
+  <label class="toggle"><input type="checkbox" id="daytrips"> Include UK day trips &amp; weekends</label>
+
+  <div id="answer" hidden role="status"></div>
+  <p id="count" role="status"></p>
+  <div id="results"></div>
+</main>
+</div>
+
+<script src="trips.js"></script>
+<script>
+(function () {
+  "use strict";
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const $ = id => document.getElementById(id);
+
+  // ---------- crypto (remote mode) ----------
+  const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function decryptBundle(bundle, passphrase) {
+    const enc = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: b64d(bundle.salt), iterations: 200000, hash: "SHA-256" },
+      keyMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(bundle.iv) }, key, b64d(bundle.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  async function boot() {
+    if (typeof TRIPS !== "undefined") { start(TRIPS); return; }       // local mode: plaintext trips.js present
+    let bundle;
+    try { bundle = await (await fetch("data.enc", { cache: "no-cache" })).json(); }
+    catch (e) { bundle = await (await fetch("data.enc")).json().catch(() => null); }
+    if (!bundle) { $("lock").hidden = false; $("lockerr").textContent = "Couldn't load trip data — are you offline on first use?"; return; }
+
+    const saved = localStorage.getItem("tf-pass");
+    if (saved) {
+      try { start(await decryptBundle(bundle, saved)); return; } catch (e) { localStorage.removeItem("tf-pass"); }
+    }
+    $("lock").hidden = false;
+    $("pass").focus();
+    $("lockform").addEventListener("submit", async ev => {
+      ev.preventDefault();
+      $("lockerr").textContent = "";
+      try {
+        const trips = await decryptBundle(bundle, $("pass").value);
+        localStorage.setItem("tf-pass", $("pass").value);
+        $("lock").hidden = true;
+        start(trips);
+      } catch (e) { $("lockerr").textContent = "That passphrase didn't work — try again."; }
+    });
+  }
+
+  // ---------- app ----------
+  function start(trips) {
+    $("app").hidden = false;
+    const years = trips.map(t => +(t.start || t.end).slice(0, 4));
+    $("subline").textContent = `${trips.length} trips from your Gmail bookings, ${Math.min(...years)} – ${Math.max(...years)}.`;
+
+    function fmt(d) {
+      if (!d) return "?";
+      const [y, m, day] = d.split("-");
+      return `${+day} ${MONTHS[+m - 1].slice(0, 3)} ${y}`;
+    }
+    function rangeLabel(t) {
+      if (!t.start && !t.end) return "dates unknown";
+      if (!t.start) return `until ${fmt(t.end)}`;
+      if (!t.end) return `from ${fmt(t.start)}`;
+      return `${fmt(t.start)} – ${fmt(t.end)}`;
+    }
+    const yearOf = t => +(t.start || t.end).slice(0, 4);
+    const isUpcoming = t => (t.start || t.end) > TODAY;
+
+    function haystack(t) {
+      return [
+        t.title, t.location, t.country, t.occasion, t.notes,
+        (t.companions || []).join(" "),
+        (t.bookings || []).map(b => b.provider + " " + b.detail).join(" "),
+        yearOf(t), MONTHS[+(t.start || t.end).slice(5, 7) - 1]
+      ].join(" ").toLowerCase();
+    }
+    function matches(t, q) {
+      if (!q) return true;
+      if (q === "upcoming") return isUpcoming(t);
+      return q.toLowerCase().split(/\s+/).every(w => haystack(t).includes(w));
+    }
+    function overlap(t, date) {
+      const s = t.start || t.end, e = t.end || t.start;
+      return s && s <= date && date <= e;
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    const q = $("q"), when = $("when"), daytrips = $("daytrips"),
+      answer = $("answer"), count = $("count"), results = $("results"),
+      chips = [...document.querySelectorAll(".chip")];
+
+    function card(t) {
+      const up = isUpcoming(t);
+      const badges = [];
+      if (t.occasion) badges.push(`<span class="badge">${esc(t.occasion)}</span>`);
+      if (up) badges.push(`<span class="badge future">Upcoming</span>`);
+      if (t.uncertain) badges.push(`<span class="badge maybe">some details uncertain</span>`);
+      const bookings = (t.bookings || []).map(b =>
+        `<li class="${b.cancelled ? "cxl" : ""}"><span class="k">${esc(b.kind)}</span> ${esc(b.provider)} — ${esc(b.detail)}${b.ref ? ` <span class="ref">(${esc(b.ref)})</span>` : ""}</li>`
+      ).join("");
+      return `<article class="trip ${up ? "upcoming" : ""}">
+        <div class="trip-head"><h3>${esc(t.title)}</h3><span class="dates">${rangeLabel(t)}</span></div>
+        <p class="loc">${esc(t.location)}</p>
+        ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
+        ${t.companions ? `<p class="with">With ${esc(t.companions.join(", "))}</p>` : ""}
+        ${bookings ? `<details><summary>${t.bookings.length} booking${t.bookings.length > 1 ? "s" : ""}</summary><ul class="bookings">${bookings}</ul></details>` : ""}
+        ${t.notes ? `<p class="note">${esc(t.notes)}</p>` : ""}
+      </article>`;
+    }
+
+    function render() {
+      const query = q.value.trim();
+      let list = trips.filter(t => daytrips.checked || t.scale !== "day-trip");
+      list = list.filter(t => matches(t, query));
+      list.sort((a, b) => (b.start || b.end).localeCompare(a.start || a.end));
+
+      if (when.value) {
+        const hits = trips.filter(t => overlap(t, when.value));
+        if (hits.length) {
+          answer.innerHTML = `On <strong>${fmt(when.value)}</strong> you were: ` +
+            hits.map(t => `<strong>${esc(t.title)}</strong> (${rangeLabel(t)})`).join("; ");
+        } else {
+          const sorted = trips.filter(t => t.start).slice()
+            .sort((a, b) => Math.abs(new Date(a.start) - new Date(when.value)) - Math.abs(new Date(b.start) - new Date(when.value)));
+          const n = sorted[0];
+          answer.innerHTML = `No trip found on <strong>${fmt(when.value)}</strong> — probably home in London. Nearest trip: <strong>${esc(n.title)}</strong> (${rangeLabel(n)}).`;
+        }
+        answer.hidden = false;
+      } else answer.hidden = true;
+
+      count.textContent = `${list.length} trip${list.length === 1 ? "" : "s"}${query ? ` matching “${query}”` : ""}`;
+      if (!list.length) {
+        results.innerHTML = `<p class="empty">Nothing matches — try fewer words, or tick “include UK day trips”.</p>`;
+        return;
+      }
+      let html = "", lastYear = null;
+      for (const t of list) {
+        const y = yearOf(t);
+        if (y !== lastYear) { html += `<h2 class="year">${y}</h2>`; lastYear = y; }
+        html += card(t);
+      }
+      results.innerHTML = html;
+    }
+
+    chips.forEach(c => {
+      c.setAttribute("aria-pressed", "false");
+      c.addEventListener("click", () => {
+        const active = c.getAttribute("aria-pressed") === "true";
+        chips.forEach(x => x.setAttribute("aria-pressed", "false"));
+        if (!active) { c.setAttribute("aria-pressed", "true"); q.value = c.dataset.q; }
+        else q.value = "";
+        render();
+      });
+    });
+    q.addEventListener("input", () => { chips.forEach(x => x.setAttribute("aria-pressed", "false")); render(); });
+    when.addEventListener("input", render);
+    daytrips.addEventListener("input", render);
+    render();
+  }
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

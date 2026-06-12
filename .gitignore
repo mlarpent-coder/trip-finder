@@ -1,0 +1,5 @@
+# local-only: plaintext trip data never goes to the repo
+trips.js
+data/
+README.md
+icon.svg
