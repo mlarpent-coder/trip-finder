@@ -8,7 +8,12 @@ const pass = process.argv[2];
 if (!pass) { console.error("usage: node encrypt.cjs <passphrase>"); process.exit(1); }
 
 const src = fs.readFileSync(path.join(__dirname, "trips.js"), "utf8");
-const trips = new Function(src + "; return TRIPS;")();
+let early = [];
+const earlyPath = path.join(__dirname, "trips-early.js");
+if (fs.existsSync(earlyPath)) {
+  early = new Function(fs.readFileSync(earlyPath, "utf8") + "; return TRIPS_EARLY;")();
+}
+const trips = [...early, ...new Function(src + "; return TRIPS;")()];
 const plain = Buffer.from(JSON.stringify(trips), "utf8");
 
 const salt = crypto.randomBytes(16);

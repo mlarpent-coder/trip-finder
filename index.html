@@ -146,6 +146,7 @@
 </main>
 </div>
 
+<script src="trips-early.js"></script>
 <script src="trips.js"></script>
 <script>
 (function () {
@@ -167,7 +168,10 @@
   }
 
   async function boot() {
-    if (typeof TRIPS !== "undefined") { start(TRIPS); return; }       // local mode: plaintext trips.js present
+    if (typeof TRIPS !== "undefined") {                               // local mode: plaintext trips.js present
+      start([...(typeof TRIPS_EARLY !== "undefined" ? TRIPS_EARLY : []), ...TRIPS]);
+      return;
+    }
     let bundle;
     try { bundle = await (await fetch("data.enc", { cache: "no-cache" })).json(); }
     catch (e) { bundle = await (await fetch("data.enc")).json().catch(() => null); }
@@ -194,7 +198,7 @@
   // ---------- app ----------
   function start(trips) {
     $("app").hidden = false;
-    const years = trips.map(t => +(t.start || t.end).slice(0, 4));
+    const years = trips.map(t => +(t.start || t.end || "").slice(0, 4)).filter(Boolean);
     $("subline").textContent = `${trips.length} trips from your Gmail bookings, ${Math.min(...years)} – ${Math.max(...years)}.`;
 
     function fmt(d) {
@@ -208,15 +212,15 @@
       if (!t.end) return `from ${fmt(t.start)}`;
       return `${fmt(t.start)} – ${fmt(t.end)}`;
     }
-    const yearOf = t => +(t.start || t.end).slice(0, 4);
-    const isUpcoming = t => (t.start || t.end) > TODAY;
+    const yearOf = t => (t.start || t.end) ? +(t.start || t.end).slice(0, 4) : null;
+    const isUpcoming = t => (t.start || t.end || "") > TODAY;
 
     function haystack(t) {
       return [
         t.title, t.location, t.country, t.occasion, t.notes,
         (t.companions || []).join(" "),
         (t.bookings || []).map(b => b.provider + " " + b.detail).join(" "),
-        yearOf(t), MONTHS[+(t.start || t.end).slice(5, 7) - 1]
+        yearOf(t) || "", (t.start || t.end) ? MONTHS[+(t.start || t.end).slice(5, 7) - 1] : ""
       ].join(" ").toLowerCase();
     }
     function matches(t, q) {
@@ -259,7 +263,7 @@
       const query = q.value.trim();
       let list = trips.filter(t => daytrips.checked || t.scale !== "day-trip");
       list = list.filter(t => matches(t, query));
-      list.sort((a, b) => (b.start || b.end).localeCompare(a.start || a.end));
+      list.sort((a, b) => (b.start || b.end || "0000").localeCompare(a.start || a.end || "0000"));
 
       if (when.value) {
         const hits = trips.filter(t => overlap(t, when.value));
@@ -282,7 +286,7 @@
       }
       let html = "", lastYear = null;
       for (const t of list) {
-        const y = yearOf(t);
+        const y = yearOf(t) || "Date unknown";
         if (y !== lastYear) { html += `<h2 class="year">${y}</h2>`; lastYear = y; }
         html += card(t);
       }
